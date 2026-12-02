@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#0F766E"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Dienstplan">
-<title>Mein Dienstplan</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#0F766E"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Dienst-Stundenzettel">
+<title>Dienst-Stundenzettel</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -23,11 +23,11 @@ input{font:inherit;width:100%;padding:9px;border:1px solid var(--bd);border-radi
 .big{font-size:26px;font-weight:700;color:var(--pr)}.f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 #code{text-align:center;font-size:28px;letter-spacing:8px}
 </style></head><body>
-<div id="login" class="card" style="margin-top:12vh;text-align:center"><h1>Mein Dienstplan</h1><p class="mu">Bitte gib deinen vierstelligen Code ein.</p>
+<div id="login" class="card" style="margin-top:12vh;text-align:center"><h1>Dienst-Stundenzettel</h1><p class="mu">Bitte gib deinen vierstelligen Code ein.</p>
 <input id="lc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="text-align:center;font-size:28px;letter-spacing:8px">
 <div class="mu" id="lmsg" style="margin:8px 0;min-height:18px"></div><button id="lgo" style="width:100%">Anmelden</button></div>
 <div id="app" hidden>
-<div class="row" style="margin-bottom:14px"><div><h1>Mein Dienstplan</h1><div class="mu" id="who"></div></div>
+<div class="row" style="margin-bottom:14px"><div><h1>Dienst-Stundenzettel</h1><div class="mu" id="who"></div></div>
 <div style="display:flex;gap:6px"><button class="s" id="bset">⚙︎</button><button id="bpdf">PDF</button><button id="bx">Excel</button></div></div>
 <input type="file" id="fpdf" accept="application/pdf" hidden><input type="file" id="fx" accept=".xlsx" hidden>
 <div class="card" id="setbox" hidden><b id="sw"></b><div class="f"><button class="r" id="lout">Abmelden</button><button class="s" id="sclose">Schließen</button></div></div>
@@ -79,7 +79,7 @@ function plan(c,ds){c=c.toUpperCase();if(c==='BR')return['09:00','12:00',0];if(d
 const wd=new Date(ds+'T12:00').getDay(),off=wd===0||wd===6||HOL.includes(ds),late=ds>='2027-05-01';
 if(T[c])return T[c];const v=V[c];if(!v)return null;return off&&v.o?v.o:late&&v.l?v.l:v.n}
 const tm=t=>+t.slice(0,2)*60+ +t.slice(3,5);
-function mins(e){if(e.start&&e.end){const a=tm(e.start),b=tm(e.end);return Math.max((b>=a?b-a:b+1440-a)-(e.pause||0),0)}return e.code==='U'||e.code==='K'?480:0}
+function mins(e){if(e.start&&e.end){const a=tm(e.start),b=tm(e.end);return Math.max((b>=a?b-a:b+1440-a)-(e.pause||0),0)}const wd=new Date(e.date+'T12:00').getDay();return (e.code==='U'||e.code==='K')&&wd>0&&wd<6?480:0}
 const fh=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' h';
 const find=ds=>S.entries.find(e=>e.date===ds);
 const mn=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
@@ -143,7 +143,7 @@ cells.sort((a,b)=>a[0]-b[0]);return head+cells.map(c=>c[1]).join('')+'</row>'}
 function patchSheet(xml,y,mo,rows,name){const blank={};for(const k of 'ABCDEFGHIJ')blank[k]=null;let out='',cur=0;
 for(const n of [3,...Array.from({length:40},(_,i)=>i+8)]){const st=xml.indexOf(`<row r="${n}"`,cur);if(st<0)continue;const en=xml.indexOf('</row>',st)+6;out+=xml.slice(cur,st);
 out+=rw(xml.slice(st,en),n,n===3?{M:ser(y,mo,1),F:name}:(rows[n-8]||blank));cur=en}return out+xml.slice(cur)}
-function xrows(pre){return S.entries.filter(e=>e.date.startsWith(pre)&&e.code!=='F').sort((a,b)=>a.date<b.date?-1:1).slice(0,40).map(e=>{const t=e.start&&e.end,c=e.code,[y,m,d]=e.date.split('-').map(Number);
+function xrows(pre){return S.entries.filter(e=>e.date.startsWith(pre)&&e.code!=='F'&&!((e.code==='U'||e.code==='K')&&!e.start&&[0,6].includes(new Date(e.date+'T12:00').getDay()))).sort((a,b)=>a.date<b.date?-1:1).slice(0,40).map(e=>{const t=e.start&&e.end,c=e.code,[y,m,d]=e.date.split('-').map(Number);
 return{A:artOf(c)||null,B:['U','K','L','W'].includes(c)?null:(/^\d+$/.test(c)?+c:c),C:ser(y,m-1,d),D:t?tm(e.start)/1440:null,E:t?'WPUB':null,F:t?tm(e.end)/1440:null,G:t?'WPUB':null,H:t&&e.pause>0?e.pause:null,I:null,J:0}})}
 async function saveFile(name,data){const type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',blob=new Blob([data],{type}),f=new File([blob],name,{type});
 if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});return}catch(e){if(e&&e.name==='AbortError')throw{code:'declined'}}}
