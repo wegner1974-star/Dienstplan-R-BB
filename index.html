@@ -16,12 +16,11 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,-apple-sy
 h1{font-size:23px;margin:0}.mu{color:var(--mu);font-size:13px}
 button{font:inherit;border:0;border-radius:12px;padding:9px 14px;background:var(--pr);color:#fff}
 button.s{background:var(--cell);color:var(--tx)}button.r{background:#DC2626}
-input{font:inherit;width:100%;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+input,select{box-sizing:border-box;font:inherit;width:100%;padding:9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
 .g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
 .d{aspect-ratio:1;border-radius:10px;background:var(--cell);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px}
 .d.sel{background:var(--sel);color:var(--pr);font-weight:700}.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);margin-top:3px}
 .big{font-size:26px;font-weight:700;color:var(--pr)}.f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-#code{text-align:center;font-size:28px;letter-spacing:8px}
 </style></head><body>
 <div id="login" class="card" style="margin-top:12vh;text-align:center"><h1>Dienst-Stundenzettel</h1><p class="mu">Bitte gib deinen vierstelligen Code ein.</p>
 <input id="lc" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" style="text-align:center;font-size:28px;letter-spacing:8px">
@@ -35,9 +34,9 @@ input{font:inherit;width:100%;padding:9px;border:1px solid var(--bd);border-radi
 <div class="g mu" style="margin:10px 0 4px"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div><div class="g" id="cal"></div></div>
 <div class="card row" style="background:var(--sel)"><div><div class="mu">Monatsstunden</div><div class="big" id="hrs"></div></div><div style="text-align:right"><b id="cnt"></b><div class="mu" id="dec"></div></div></div>
 <div class="card"><b id="dt"></b><div id="dinfo" style="margin:8px 0" class="mu"></div>
-<div class="f"><input id="code" list="codes" placeholder="Code, z. B. 112 oder U"><input id="art" list="arts" placeholder="Tätigkeit (Excel)">
+<div class="f"><select id="code"></select><input id="art" list="arts" placeholder="Tätigkeit (Excel)">
 <input id="st" type="time"><input id="en" type="time"><input id="pause" type="number" min="0" placeholder="Pause (min)"></div>
-<datalist id="codes"></datalist><datalist id="arts"></datalist>
+<datalist id="arts"></datalist>
 <div class="f"><button id="save">Speichern</button><button class="r" id="del">Löschen</button></div></div>
 <div class="mu" id="msg"></div>
 <p class="mu" style="font-size:11px">Hinweis: Hinterlegt sind die Dienstzeiten für Sommer (09.05.–01.11.2026) und Winter (02.11.2026–07.05.2027). Für andere Zeiträume Zeiten von Hand eintragen. Die Tätigkeit (Art) für Excel ist vorbelegt (1xx Tf, 2xx Heizer, 3xx Zf, 4xx Zs, 5xx Zugleiter, 6xx Faka, 7xx Zs) und lässt sich pro Dienstgruppe ändern.</p>
@@ -93,16 +92,20 @@ const pre=iso(month).slice(0,7),me=S.entries.filter(e=>e.date.startsWith(pre)),t
 $('hrs').textContent=fh(tot);$('cnt').textContent=me.filter(e=>e.start).length+' Dienste';$('dec').textContent=(tot/60).toFixed(2).replace('.',',')+' h dezimal';
 const e=find(sel);$('dt').textContent=new Date(sel+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
 $('dinfo').textContent=e?(LAB[e.code]||'Dienst')+' '+e.code+' · Arbeitszeit '+fh(mins(e))+(e.start?' · Pause '+(e.pause||0)+' min':''):'Kein Dienst eingetragen';
-$('code').value=e?e.code:'';$('art').value=e?artOf(e.code):'';$('st').value=e&&e.start||'';$('en').value=e&&e.end||'';$('pause').value=e?e.pause||0:'';$('del').hidden=!e}
+setCode(e?e.code:'');$('art').value=e?artOf(e.code):'';$('st').value=e&&e.start||'';$('en').value=e&&e.end||'';$('pause').value=e?e.pause||0:'';$('del').hidden=!e}
 $('cal').onclick=ev=>{const d=ev.target.closest('[data-d]');if(d){sel=d.dataset.d;render()}};
 $('prev').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);render()};
 $('next').onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);render()};
-$('code').onchange=()=>{const c=$('code').value.trim().toUpperCase();$('code').value=c;const p=plan(c,sel);$('st').value=p?p[0]:'';$('en').value=p?p[1]:'';$('pause').value=p?p[2]:0;$('art').value=c?artOf(c):''};
+$('code').onchange=()=>{let c=$('code').value;if(c==='__x'){c=(prompt('Eigener Dienstcode:')||'').trim().toUpperCase();setCode(c)}
+const p=c?plan(c,sel):null;$('st').value=p?p[0]:'';$('en').value=p?p[1]:'';$('pause').value=p?p[2]:0;$('art').value=c?artOf(c):''};
 $('save').onclick=()=>{const c=$('code').value.trim().toUpperCase();if(!c)return;const s=$('st').value,e=$('en').value;if(!!s!==!!e){$('msg').textContent='Bitte Beginn und Ende angeben (oder beide leer lassen).';return}
 const a=$('art').value.trim();if(a&&/^\d{3}$/.test(c))S.art[c[0]]=a;
 S.entries=S.entries.filter(x=>x.date!==sel).concat({date:sel,code:c,start:s||null,end:e||null,pause:+$('pause').value||0});save();$('msg').textContent='Gespeichert.';render()};
 $('del').onclick=()=>{S.entries=S.entries.filter(x=>x.date!==sel);save();render()};
-$('codes').innerHTML=[...new Set([...Object.keys(T),...Object.keys(V),...Object.keys(SU),'132','161','171','172','331','332','471','511','512',...Object.keys(LAB)])].map(c=>`<option value="${c}">`).join('');
+function fillCodes(){const nums=[...new Set([...Object.keys(T),...Object.keys(V),...Object.keys(SU),'132','161','171','172','331','332','471','511','512'])].sort((a,b)=>a-b);
+$('code').innerHTML='<option value="">Dienst wählen …</option>'+nums.map(c=>`<option value="${c}">${c}</option>`).join('')+Object.keys(LAB).map(c=>`<option value="${c}">${c} – ${LAB[c]}</option>`).join('')+'<option value="__x">Eigener Code …</option>'}
+function setCode(c){const s=$('code');if(c&&![...s.options].some(o=>o.value===c)){const o=document.createElement('option');o.value=c;o.textContent=c;s.insertBefore(o,s.querySelector('[value="__x"]'))}s.value=c||''}
+fillCodes();
 $('arts').innerHTML=ARTS.map(c=>`<option value="${c}">`).join('');
 /* ---------- PDF-Import ---------- */
 $('bpdf').onclick=()=>$('fpdf').click();
